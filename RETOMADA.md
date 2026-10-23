@@ -1,5 +1,35 @@
 # RETOMADA — FilmCraftV (para Claude ou Codex)
 
+## >>> PONTO DE RETOMADA 2 (23/10/2026 ~16:00 BRT, cota 5 h quase no fim) — LEIA ESTE BLOCO PRIMEIRO <<<
+Substitui o bloco "PONTO DE RETOMADA POR COTA" de 11:25 (a bateria B morreu; não existe mais processo rodando).
+
+### Feito (commits na `port-0.12.0`, worktree `filmcraft-0.12.0`, autor Silvazrlq <Silvaz.ip@icloud.com>, SEM trailer de IA)
+- `b836dc4d` GUI: preview de cenas demo na GPU (`materialize_frame_required_demo` + `GpuCompositor::composite_demo_display`; `GpuPlanKind` em `frames.rs`) e aviso de fim/erro de export na barra de status (`reported_jobs` em `lib.rs`). Testes novos: `demo_preview_is_generated_on_the_gpu_and_shown` (gpu), `a_finished_export_is_announced_in_the_status_bar` (ui-egui).
+- `97620659` allowlist: +5 efeitos (gaussian_blur_legacy, directional_blur_legacy, reduce_interlace_flicker, wiggle, camera_shake sem motion blur) e +7 transições (burn_alpha, frame, grunge, radial_wipe, spin_motion, star_wipe, vr_iris_wipe). Tolerância do teste f32 de transições = 1e-3 (f16 = 2e-3 inalterado).
+- `fdd2db02` rotate_3d + basic_3d (`SpatialOp::Projective3d`, opcode 75; perspective 0 falha fechado) e lens_flare (`ProceduralOp::LensFlare`, opcode 109). ARMADILHA: `fx.wgsl` roteia por faixa de opcode (64..=75 spatial, 96..=106 e 109 procedural); opcode fora da faixa PASSA A IMAGEM DIRETO (caso identidade passa sem rodar nada).
+- Total na allowlist: efeitos 76→84 (+3 intrínsecos motion/opacity/time_remap), transições 75→82 de 108. Falham fechado: 44→41 efeitos reais; 26 transições + 4 sem rota.
+- Pacotes: `dist/0.12.0/ubuntu-amd64/x86_64/*.deb` e `dist/0.12.0/arch-x86_64/*.pkg.tar.zst` (scripts `scripts/01..03`; 03 foi corrigido: a pasta de saída Arch NÃO pode existir). Regerar após qualquer mudança: `CARGO_TARGET_DIR=/home/silvaz/FilmCraftV/filmcraft-0.10.0/target JOBS=11 bash scripts/01-compilar.sh && bash scripts/02-gerar-deb.sh && bash scripts/03-gerar-arch.sh`.
+- Verificado: decodificador VA-API usado na timeline (598 frames HW, 0 SW, 0 fallback; só H.264 medido). No preview o frame volta à CPU (vaGetImage); só o export estrito é zero-copy.
+- Matriz de efeitos estrita (`diagnostico/phase6/effects_matrix.py`, `out/effects_matrix*.tsv`): rodada 1 = 84/130 OK.
+- Limpeza: worktrees obsoletas removidas (diffs em `diagnostico/archive-obsoletos/`); ~5 GB liberados. Ainda existe `filmcraft-0.10.0` (hospeda o target compartilhado, 35 GB).
+
+### FALTA (ordem sugerida)
+1. Fase 6 LIMPA no binário final (`dist/inputs/0.12.0-x86_64/filmcraft-cli`; fixtures já refeitos em `diagnostico/phase6/fixtures`): `matrix.sh`, `BENCH_N=3 bench.sh`, `negative.sh` (+4K, 1080p60, 10 min). Não rodar nada pesado em paralelo. Resultados parciais contaminados: 1080p30 HW ≈13,4 fps limpo.
+2. Gates na 0.12: `cargo xtask ci` (nunca rodou), `test --workspace` debug, `clippy --workspace --all-targets -D warnings`, `xtask layers/assets/wasm`, e por último `test --release --workspace` (~2 h). Só rodei render+gpu+ui-egui export_ui+clippy desses crates.
+3. PR local `pr/amd-gpu-resident-export-0.12.0` (worktree `worktrees/filmcraft-pr-012`): cherry-pick de b836dc4d, 97620659, fdd2db02 e do i18n (5 tsv de f78510de) e `cargo check --locked --all-targets` por commit. PR #1256 do upstream NÃO está no v0.12.0 (achado de um Haiku, não confirmado na rede): risco ALTO de conflito em va.rs/ffi.rs/mod.rs/h264enc.rs/settings.rs; integrar os 6 commits do lloyd (`origin/pr1256`) preservando autor, antes de qualquer submissão.
+4. Fechar `diagnostico/final-report/REPORT-0.12.0.md` (9 `TODO(evidence)`; números novos: 84 efeitos/82 transições) e `PR-DESCRIPTION-0.12.md`.
+5. Próximos efeitos (viabilidade já levantada por Haiku): FÁCEIS vr_digital_glitch, posterize_time (remapear source_time), clone, spacer (variante combinada), vr_blur→vr_sharpen→vr_denoise, focus_blur, roughen_edges. Exigem mudar o contrato do plano: texto (atlas), echo, track_matte/compound_blur (2ª textura). Não portar: paint_bucket, write_on. Transições: 8 do grupo ruído já entraram; faltam grupos D/E (whip, shape_dissolve, zoom_blur, slice, page_peel e 11 com kernel diferente).
+6. Mover o target compartilhado para `/home/silvaz/FilmCraftV/target` e remover `filmcraft-0.10.0`; regenerar Graphify (0.12); atualizar `memoria.md`; commit final do repo raiz (autor Silvaz.ip@icloud.com).
+
+### Regras vivas (não quebrar)
+pt-BR, curto; prefixo `rtk`; skills using-superpowers/systematic-debugging/verification-before-completion; só Haiku como subagente (≤6; Haiku não pode rodar cargo em paralelo: um cargo por vez); Graphify antes de ler arquivos; nada de push/PR/merge; crédito só @Silvazrlq; sem FFmpeg/CPU fallback no produto (FFmpeg só como oráculo de teste); NUNCA `pkill -f` com texto do próprio comando (mata o shell). Parar e gravar retomada com ~3 % de cota.
+
+### Limitações a declarar
+44→41 efeitos e 26+4 transições sem GPU (falham fechado); 2 mensagens de erro da UI ainda em inglês (frames.rs, lib.rs); nada testado em instalação real do .deb/Arch; só AMD RENOIR; HEVC Main10/NVENC não testáveis aqui; CBR −9,7 % numa amostra de 3 s; chroma U/V 32–35 dB sem explicação.
+
+---
+(o bloco abaixo é o ponto de retomada anterior, histórico)
+
 ## >>> PONTO DE RETOMADA POR COTA (23/10/2026 ~11:25 BRT, 95% da janela de 5 h; renova ~14:20 BRT) <<<
 Para o próximo agente (Claude ou Codex). Tudo abaixo é fato verificado; o resto do arquivo é histórico.
 

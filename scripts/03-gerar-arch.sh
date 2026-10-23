@@ -12,7 +12,9 @@ if [ -z "$STDLIB" ]; then
   STDLIB=$(ls "$CACHE"/libstdc++6_*_amd64.deb | head -1)
 fi
 
-mkdir -p "$OUT/arch-x86_64" "$ROOT/dist/work/deb-para-arch"
+# O helper exige que a pasta de saída NÃO exista (ele a cria de forma atômica): apaga a de uma execução anterior.
+rm -rf "$OUT/arch-x86_64" "$ROOT/dist/work/deb-para-arch"
+mkdir -p "$OUT" "$ROOT/dist/work/deb-para-arch"
 echo ">> Gerando pacote Arch $VERSION-1 (o helper monta a árvore usr/ e empacota)"
 LC_ALL=C env \
   CARGO_TARGET_DIR="$CARGO_TARGET_DIR" \
