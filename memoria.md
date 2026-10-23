@@ -240,3 +240,8 @@ CLI 0.11.0 (build port-0.11.0): 8 exports estritos (fx, tx, cd H.264; fx HEVC; 1
 - Worktrees `wt-*` e `filmcraft-pr` movidos com `git worktree move` para `worktrees/` (alterações não commitadas preservadas; patches validados do Codex em `diagnostico/retomada-20261023/wt-*-validated.patch`).
 - Interseção 0.11→0.12 com nossos arquivos: só `Cargo.lock` (7 arquivos oficiais). Preservar o lock oficial 0.12 + mudança Tokio/signal ao mesclar.
 - Diff de `crates/export/src/lib.rs`/`settings.rs` revisado: só testes novos e docs, sem mutação de produção.
+
+## 23/10/2026 (tarde) — fase 0.12 (Claude)
+- Pedidos do usuário nesta fase: usar Silvaz.ip@icloud.com nos commits; fazer TUDO que o plano manda e testar tudo (incl. test --release completo); no fim, criar 3 scripts manuais (compilar, .deb, Arch) em `scripts/`; usar subagentes Haiku em paralelo para o que não usa cargo; usar Graphify antes de ler arquivos; usar a skill using-superpowers e systematic-debugging; vigiar lentidão de shell.
+- Decisões: migrar para 0.12 ANTES dos gates pesados (gates rodam uma vez só); PR refeita sobre v0.12.0 (13 commits, sem trailer de IA); `voice-worker`/`worker-vulkan` agora em `tools/`.
+- Estado e armadilhas detalhados no topo do RETOMADA.md.

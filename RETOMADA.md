@@ -1,5 +1,53 @@
 # RETOMADA — FilmCraftV (para Claude ou Codex)
 
+## >>> PONTO DE RETOMADA POR COTA (23/10/2026 ~11:25 BRT, 95% da janela de 5 h; renova ~14:20 BRT) <<<
+Para o próximo agente (Claude ou Codex). Tudo abaixo é fato verificado; o resto do arquivo é histórico.
+
+### 1. Onde estamos
+Código 0.12.0 PRONTO e commitado: worktree `filmcraft-0.12.0`, branch `port-0.12.0`, HEAD `f78510de` (sobre `e60c57a2` merge e `f99ebce4`). Autor `Silvazrlq <Silvaz.ip@icloud.com>`. Working tree limpo. Sem push.
+Gates verdes NA 0.12 (logs em `diagnostico/retomada-20261023/`): fmt (`gA-fmt.log`), clippy debug (`gA-clippy.log`) e release (`gA-clippy-rel.log`), `test --workspace` debug = 3846 ok / 5 falhas AMBIENTAIS (ffmpeg 6.1.1; idênticas no vendor puro: av1 fuzz_hostile, matroska mjpeg_ac3, media exr_oracle x2, tiff_ycbcr) / 50 ignorados (`gA-test.log`), xtask layers+assets(69)+wasm(49) (`gB-xtask-*.log`), ui-egui lib 200/200 (`gB-ui-lib.log`), per_id_parity_report 75 PASS/33 FAIL = allowlist exata (`gB-parity-report.log`). Binários release 0.12.0 prontos em `filmcraft-0.10.0/target/release/{filmcraft,filmcraft-cli}`.
+
+### 2. O que está RODANDO sozinho (não gasta cota): `diagnostico/retomada-20261023/gatesB.sh` (PID no `gatesB.pid`)
+Fases em `gatesB.status`; logs `gB-p6-fixtures|matrix|bench|negative.log` e `gB-test-release.log` (cada um termina com `exit=N`); final = arquivo `gatesB.done`. Ordem: Fase 6 (fixtures -> matriz -> bench N=3 -> negativos; CLI=release) e por ÚLTIMO `test --release --workspace` (~2 h, 228 alvos; falhas esperadas = as 5 ambientais). Sem monitor ativo: se `ps` mostrar o script vivo, apenas aguarde. Para PARAR tudo: `pkill -f gatesB.sh; systemctl --user stop 'filmcraft-ram-guard-*.scope'`. Se o cgroup estrangular (rustc a ~20%): `systemctl --user set-property --runtime filmcraft-ram-guard-<pid>.scope MemoryHigh=7500M MemoryMax=8000M`.
+
+### 3. O que FALTA (ordem)
+1. Ler os resultados de `gB-*.log`; classificar falhas (nossa vs ambiental) com `systematic-debugging`; corrigir se for nossa.
+2. PR: branch `pr/amd-gpu-resident-export-0.12.0` (13 commits sobre v0.12.0, worktree `worktrees/filmcraft-pr-012`). Ressincronizar com `f78510de` (5 .tsv de/fr/id/it/ko + remoção do bloco `[package.metadata.deb]` de `apps/filmcraft/Cargo.toml`, que a PR já omite) e rodar `cargo check --locked --all-targets` COMMIT A COMMIT (roteiro em `diagnostico/final-report/PR-0.12-BUILD-CHECKLIST.md`; risco: commits 5-6, testes de gpu usam filmcraft_export). Sem trailer de IA, autor Silvazrlq.
+3. Rodar UMA vez `scripts/01-compilar.sh`, `02-gerar-deb.sh`, `03-gerar-arch.sh` (já escritos; só `bash -n` testado). Saída `dist/0.12.0/`. O usuário rodará depois os mesmos 3 scripts manualmente. Conferir conteúdo (`dpkg-deb -c`, `bsdtar -tf`); NÃO há teste de instalação real.
+4. Preencher TODO(evidence) de `diagnostico/final-report/REPORT-0.12.0.md` com os números da Fase 6; revisar `PR-DESCRIPTION-0.12.md`; renomear/entrar o ADR como `docs/adr/0003-...` na PR se o usuário quiser.
+5. Organização: mover target `filmcraft-0.10.0/target` -> `/home/silvaz/FilmCraftV/target` (atualizar `diagnostico/cargo-fast.sh` e `scripts/_comum.sh` já usa `$ROOT/target`), remover worktrees/pastas obsoletas `filmcraft-0.10.0`, `filmcraft-0.11.0` (`git -C upstream worktree remove`), pedir autorização para `rm -rf` se bloquear.
+6. Graphify da 0.12 (código mudou): `diagnostico/graphify-build.py` + venv `diagnostico/graphify-venv` com ram_guard; ver `filmcraft-0.11.0/graphify-out/GRAPH_USAGE.md`.
+7. Commit final do repo raiz (autor Silvaz.ip@icloud.com), `memoria.md` e este arquivo atualizados; avisar o usuário.
+
+### 4. Regras vivas do usuário
+pt-BR curto; `rtk` antes de shell; só subagentes Haiku (até 6, em paralelo, para o que não usa cargo); orquestrador integra; Graphify ANTES de ler arquivo bruto; skills using-superpowers/systematic-debugging/verification-before-completion; um cargo por vez (ram_guard 95%); use ~90% CPU só com um cargo; não declarar sucesso sem evidência; sem push/PR; crédito só @Silvazrlq; entregar UM .deb amd64 e UM .pkg.tar.zst x86_64; tudo que o PLAN.md pede deve ser feito e testado. Quando a cota chegar a ~97%: parar e atualizar este bloco.
+
+### 5. Riscos/limitações a declarar
+whip + 32 transições sem paridade AMD (+4 sem rota GPU) e 7 efeitos fora da allowlist falham FECHADO por projeto; `whip` causa não provada; sem teste de instalação real; 2 mensagens técnicas de erro da UI continuam em inglês (frames.rs:857, lib.rs:446: tl! não funciona em worker thread e lib.rs:446 vai para log); CBR -9,7% numa amostra de 3 s; chroma U/V 32-35 dB vs software sem explicação; tolerância VR chromatic 1,5e-2 sem prova; só AMD RENOIR testado.
+
+---
+
+## ESTADO ATUAL — 23/10/2026 ~11:30 (Claude) — LEIA ESTE BLOCO PRIMEIRO
+
+**Produto atual = 0.12.0**: worktree `filmcraft-0.12.0`, branch `port-0.12.0` (merge `e60c57a2` de `port-0.11.0` sobre o vendor oficial `upstream-0.12.0`; zero conflitos). `filmcraft-0.11.0` é obsoleto (remover depois). Tags oficiais v0.11.0 (74242b51) e v0.12.0 (274c4cf8) já buscados em `upstream/`.
+Autor dos commits: `Silvazrlq <Silvaz.ip@icloud.com>` (decidido pelo usuário). Repo raiz commitado (5e7647c). Sem push em lugar nenhum.
+
+Feito e verificado nesta fase: 3 falhas nossas da suíte corrigidas (golden Emboss, gpu export_pipeline, gpu transition_catalog/whip) e verdes; fmt/clippy(debug+release)/xtask layers+assets+wasm verdes na 0.11; fmt+clippy debug verdes na 0.12; commit `f99ebce4` (WIP integrado). Falhas restantes da suíte debug são ambientais (ffmpeg 6.1.1 local; falham igual no vendor puro): av1 fuzz_hostile, matroska mjpeg_ac3, media exr x2, tiff_ycbcr.
+Em andamento: `diagnostico/retomada-20261023/gatesA.sh` (status em `gatesA.status`, logs `gA-*.log`): test debug workspace -> (xtask: BUG de caminho relativo, refazer a mão dentro de filmcraft-0.12.0 com log absoluto) -> clippy --release -> build release. Depois: `test --release --workspace` COMPLETO (228 alvos, ~2h; o usuário exigiu testar tudo), Fase 6 (`diagnostico/phase6`), per_id_parity_report, rodar os 3 scripts.
+**Entrega ao usuário**: `scripts/01-compilar.sh`, `02-gerar-deb.sh`, `03-gerar-arch.sh` (já escritos, só `bash -n` testado; rodar uma vez antes de entregar; saída em `dist/<versão>/`). libstdc++6 amd64 .deb é baixado por `apt-get download` se faltar.
+PR: branch `pr/amd-gpu-resident-export-0.12.0` (13 commits sobre v0.12.0, worktree `worktrees/filmcraft-pr-012`, checklist em `diagnostico/final-report/PR-0.12-BUILD-CHECKLIST.md`). PENDENTE: `cargo check --locked` commit a commit; ressincronizar com as correções posteriores do port (i18n de/fr/id/it/ko + tl! em frames.rs/lib.rs; bloco `[package.metadata.deb]` já removido do port e da PR).
+Auditoria de regras: `diagnostico/final-report/RULES-AUDIT-0.12.md` (sem GPL, unsafe só em platform; achados de i18n/maintainer em correção).
+Relatórios: `REPORT-0.12.0.md`, `PR-DESCRIPTION-0.12.md`, `ADR-0003-three-slot-resident-ledger.md` (em `diagnostico/final-report/`). Preencher TODO(evidence) após Fase 6.
+
+### Armadilhas desta fase (não repetir)
+- `cargo-fast.sh` agora usa 11 CPUs; ram_guard calcula o teto do cgroup pela RAM livre no INÍCIO: com release o cgroup estrangula (rustc a 20%). Corrigir na hora com `systemctl --user set-property --runtime filmcraft-ram-guard-<pid>.scope MemoryHigh=7500M MemoryMax=8000M`. Use JOBS=6..8.
+- `test --release --workspace` compila 228 binários de integração (82 só de UI): ~2 h. Rode por último.
+- `xtask` precisa rodar de dentro do workspace (`cd filmcraft-0.12.0`), e `xtask wasm` chama `rustup`: uma atualização de toolchain no meio quebrou o `stable` (reinstalado, agora 1.99.1). Evite rodar rustup durante builds.
+- Dentro de scripts, após `cd`, use caminhos ABSOLUTOS de log (o `gatesA.sh` perdeu logs por caminho relativo).
+- Agentes Haiku não conseguem gravar relatórios `.md` (o harness bloqueia): o orquestrador grava.
+
+---
+
 ## Atualização ativa — 23/10/2026
 
 ### CHECKPOINT solicitado aos5% — cota consultada96% usada /4% restante
