@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Compilar FilmCraft 0.9
-Comment=Compila e empacota FilmCraft 0.9 para amd64
-Exec=/home/silvaz/FilmCraftV/compilar-filmcraft-0.9.sh
-Terminal=true
-Categories=Development;

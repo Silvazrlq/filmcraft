@@ -1,5 +1,5 @@
 ###LEIA
-MEMORIA.md
+[memoria.md](memoria.md): registre pedidos, decisões, mudanças e evidências para retomar sem reler o chat. As decisões atuais registradas ali prevalecem sobre os checkpoints históricos deste plano.
 
 # PLAN.md — FilmCraft: VA-API AMD, HEVC e exportação GPU com zero-copy
 

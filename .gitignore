@@ -1,2 +1,14 @@
 diagnostico/
 filmcraft-0.9.0/
+filmcraft-0.10.0/
+filmcraft-0.11.0/
+filmcraft-pr/
+worktrees/
+wt-*/
+target/
+.gstack/
+
+# Pacotes gerados, vendor 0.12 (tarball + worktree): nao versionar
+dist-test/
+filmcraft-0.12.0/
+filmcraft-0.12.0.tar.gz
