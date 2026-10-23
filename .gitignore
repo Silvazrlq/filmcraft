@@ -12,3 +12,4 @@ target/
 dist-test/
 filmcraft-0.12.0/
 filmcraft-0.12.0.tar.gz
+dist/
