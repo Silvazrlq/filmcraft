@@ -1,36 +1,45 @@
 #!/usr/bin/env bash
-# PASSO 2 — gera o .deb (Ubuntu/Debian amd64) a partir dos insumos do passo 1.
-# Saída: dist/<versão>/ubuntu-amd64/x86_64/filmcraft-<versão>-1-linux-x86_64.deb (+ SHA256SUMS)
+# PASSO 2 — gera o .deb amd64 a partir dos binários do passo 1 (mesma árvore do packaging/linux/package.sh).
+# Saída: dist/<versão>/ubuntu-amd64/filmcraft_<versão>-1_amd64.deb (+ SHA256SUMS)
 . "$(dirname "$0")/_comum.sh"
-precisa readelf dpkg-deb rg sort
-[ -x "$INPUTS/filmcraft" ] && [ -x "$INPUTS/filmcraft-cli" ] && [ -x "$INPUTS/whisper-cli" ] || { echo "Insumos ausentes em $INPUTS. Rode scripts/01-compilar.sh antes." >&2; exit 2; }
+export LC_ALL=C
+precisa dpkg-deb readelf du sed sort sha256sum
+verifica_insumos
 
-# build-deb.sh exige o .deb do libstdc++6 amd64 (o app o embute). Baixa do repositório Ubuntu se faltar.
-STDLIB=${FILMCRAFT_LIBSTDCXX_DEB:-$(ls "$CACHE"/libstdc++6_*_amd64.deb 2>/dev/null | head -1 || true)}
-if [ -z "$STDLIB" ]; then
-  precisa apt-get
-  mkdir -p "$CACHE"
-  echo ">> Baixando libstdc++6 (amd64) para $CACHE"
-  ( cd "$CACHE" && apt-get download libstdc++6:amd64 )
-  STDLIB=$(ls "$CACHE"/libstdc++6_*_amd64.deb | head -1)
-fi
+PKGVER=$VERSION-1
+DATA=${FILMCRAFT_BUILD_DATE:-$(date -u +%Y-%m-%d)}
+STAGE=$ROOT/dist/work/deb/stage
+SAIDA=$OUT/ubuntu-amd64
+DEB=$SAIDA/filmcraft_${PKGVER}_amd64.deb
 
-mkdir -p "$OUT/ubuntu-amd64"
-echo ">> Gerando .deb $VERSION-1"
-LC_ALL=C env \
-  CARGO_TARGET_DIR="$CARGO_TARGET_DIR" \
-  FILMCRAFT_DEB_ARCHES=x86_64 \
-  FILMCRAFT_PACKAGE_VERSION="$VERSION-1" \
-  FILMCRAFT_BIN_DIR_X86_64="$INPUTS" \
-  FILMCRAFT_WHISPER_CLI_X86_64="$INPUTS/whisper-cli" \
-  FILMCRAFT_LIBSTDCXX_DEB_X86_64="$STDLIB" \
-  FILMCRAFT_VOICE_WORKER_DIR="$ROOT/tools/voice-worker" \
-  FILMCRAFT_WHISPER_SOURCE_DIR="$ROOT/tools/worker-vulkan" \
-  FILMCRAFT_DEB_WORK="$ROOT/dist/work/deb" \
-  FILMCRAFT_DEB_DIR="$OUT/ubuntu-amd64" \
-  bash "$SRC/packaging/linux/build-deb.sh"
+monta_arvore "$STAGE" "$DATA"
+mkdir -p "$STAGE/DEBIAN"
+# Campos do nfpm.yaml; o piso de libc6 vem dos binários (o nfpm declara 2.35, mas o build exige mais).
+cat > "$STAGE/DEBIAN/control" <<CTRL
+Package: filmcraft
+Version: $PKGVER
+Architecture: amd64
+Maintainer: Silvazrlq <Silvaz.ip@icloud.com>
+Installed-Size: $(du -sk "$STAGE/usr" | cut -f1)
+Section: video
+Priority: optional
+Homepage: https://getartcraft.com/apps/filmcraft
+Depends: libc6 (>= $(piso_glibc)), libgcc-s1, libstdc++6 (>= 13), libgomp1, libxkbcommon0, libvulkan1 | libegl1, libasound2 | libasound2t64
+Recommends: libwayland-client0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxrandr2, mesa-vulkan-drivers, xdg-desktop-portal
+Description: Open-source, native video editor: edit video, color and sound.
+ Timeline editing with source and program monitors, color grading and scopes,
+ effects and keyframes, titles and captions, audio mixing with loudness meters,
+ and export; GPU compositing (wgpu).
+ Includes filmcraft-cli, a headless command runner, MCP server and exporter.
+CTRL
+# postinst e postrem usam o mesmo script (o nfpm faz assim).
+install -m 0755 "$SRC/packaging/linux/postinst.sh" "$STAGE/DEBIAN/postinst"
+install -m 0755 "$SRC/packaging/linux/postinst.sh" "$STAGE/DEBIAN/postrm"
+(cd "$STAGE" && find usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 
-DEB=$(ls "$OUT"/ubuntu-amd64/x86_64/*.deb | head -1)
-echo ">> Verificando"; dpkg-deb --info "$DEB" | sed -n '1,12p'
+mkdir -p "$SAIDA"
+rm -f "$DEB" "$SAIDA/SHA256SUMS"
+dpkg-deb --root-owner-group --build "$STAGE" "$DEB"
+(cd "$SAIDA" && sha256sum "$(basename "$DEB")" > SHA256SUMS)
 echo ">> Pacote: $DEB"
-echo ">> Instalar: sudo apt install \"$DEB\""
+dpkg-deb --info "$DEB" | sed -n '1,14p'

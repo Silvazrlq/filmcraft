@@ -1,0 +1,45 @@
+crates/gpu/src/transition_motion.wgsl  | 10 +++++++---
+ crates/gpu/tests/transition_catalog.rs | 10 +++++++++-
+ 2 files changed, 16 insertions(+), 4 deletions(-)
+
+Changes:
+
+crates/gpu/src/transition_motion.wgsl
+@@ -165,9 +165,13 @@ fn motion_apply(position: vec4<f32>) -> vec4<f32> {
+     }
+     if op == 62u {
+         let shift = extent.x * 0.5 * p;
+-        let left = select(vec4(0.0), motion_sample_raw(0u, xy + vec2(shift, 0.0), extent_i), xy.x < extent.x * 0.5 - shift);
+-        let right = select(vec4(0.0), motion_sample_raw(0u, xy - vec2(shift, 0.0), extent_i), xy.x >= extent.x * 0.5 + shift);
+-        return motion_over(right, motion_over(left, textureLoad(incoming, vec2<i32>(xy), 0)));
++        let in_left = xy.x < extent.x * 0.5 - shift;
++        let in_right = xy.x >= extent.x * 0.5 + shift;
++        let left = select(vec4(0.0), motion_sample_raw(0u, xy + vec2(shift, 0.0), extent_i), in_left);
++        let right = select(vec4(0.0), motion_sample_raw(0u, xy - vec2(shift, 0.0), extent_i), in_right);
++        // the gap between the two moved halves keeps the outgoing frame, as the CPU split does
++        let gap = select(vec4(0.0), textureLoad(outgoing, vec2<i32>(xy), 0), !in_left && !in_right);
++        return motion_over(right, motion_over(left, motion_over(gap, textureLoad(incoming, vec2<i32>(xy), 0))));
+     }
+     if op == 59u {
+         let pixel = vec2<f32>(vec2<i32>(xy));
+  +7 -3
+
+crates/gpu/tests/transition_catalog.rs
+@@ -631,7 +631,15 @@ fn assert_catalog_parity(ids: &[&str], user_project_parameters: bool) {
+                         let bad: Vec<usize> = got.iter().zip(&cpu.px).enumerate().filter(|(_, (g, c))| (*g - *c).abs() > 1e-3).map(|(i, _)| i).collect();
+                         if !bad.is_empty() {
+                             let texel = bad[0] / 4;
+-                            eprintln!("DIAG {id} p={p}: {} values over, first texel x={} y={} of {w}x{h}", bad.len(), texel % w as usize, texel / w as usize);
++                            let i = bad[0];
++                            eprintln!(
++                                "DIAG {id} p={p}: {} values over, first texel x={} y={} of {w}x{h} got {:?} cpu {:?}",
++                                bad.len(),
++                                texel % w as usize,
++                                texel / w as usize,
++                                &got[i - i % 4..i - i % 4 + 4],
++                                &cpu.px[i - i % 4..i - i % 4 + 4]
++                            );
+                         }
+                         assert!(got.iter().all(|v| v.is_finite()), "{id} p={p}: nonfinite");
+                         // The compositor accumulates in Rgba16Float (budget 0.002, about half an 8-bit code). The
+  +9 -1

@@ -13,3 +13,9 @@ dist-test/
 filmcraft-0.12.0/
 filmcraft-0.12.0.tar.gz
 dist/
+
+target/
+dist-test/
+filmcraft-pkg/
+*.mp4
+*.deb

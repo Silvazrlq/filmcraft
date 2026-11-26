@@ -1,247 +1,62 @@
 # Memória operacional do FilmCraftV
 
-Atualizado em 22/10/2026 (noite). Consultar antes de retomar; atualizar após cada decisão/entrega concreta. Distinguir fonte, teste automatizado e aceitação física. As seções do topo são o estado VIGENTE; "Histórico" abaixo é cronológico e pode estar superado.
+Atualizado em 30/10/2026. Consolidado a partir de memoria.md, RETOMADA.md, PLAN.md, PLANO-CODERABBIT.md, RESPOSTAS-CODERABBIT.md e PROMPT-CONTINUAR.md (originais em `diagnostico/archive-obsoletos/`). O topo é o estado vigente.
 
-## Pedidos e regras vigentes
+## Regras vigentes
+- pt-BR, respostas curtas; `rtk` antes de todo comando de shell; CAVEMAN compact e PONYTAIL.
+- Subagentes SOMENTE Haiku (até 10), um worktree isolado por agente; o orquestrador integra, decide e revisa. Haiku não consegue gravar `.md` (o harness bloqueia): quem grava é o orquestrador.
+- Um cargo por vez, via `diagnostico/cargo-fast.sh` (ram_guard 95%, `CARGO_INCREMENTAL=0`, target compartilhado). Testes com `TEST_THREADS=1` quando houver MemoryPressure.
+- Nunca `pgrep -f` com o texto do próprio comando (uma espera de 1 h aconteceu em 22/10). Esperar por PID.
+- Commits: autor `Silvazrlq <Silvaz.ip@icloud.com>`, SEM trailer nem atribuição de IA. Crédito só `@Silvazrlq`.
+- Entregas: UM `.deb` Ubuntu amd64 e UM `.pkg.tar.zst` Arch x86_64. Nunca aarch64.
+- Export: GPU/VA-API falha fechado. Sem fallback silencioso para CPU. Sem FFmpeg no produto (FFmpeg só como oráculo de teste).
+- Push, PR e merge só com ordem explícita do usuário. Force-push só quando ele pedir por escrito (caso 30/10: squash da `integration/release` do fork).
+- Crédito de PR: só @Silvazrlq.
+- Porte 0.18.0: seguir `PLANO-0.18.0-GPU-EXPORT.md` (obrigatório, ver `CLAUDE.md` do projeto).
+- Preservar `dist-test/`, fixtures, `upstream/` (`.git` comum dos worktrees) e worktrees com trabalho não commitado.
 
-- pt-BR, CAVEMAN compact, Ponytail; RTK em todo shell. Ler AGENTS.md/CLAUDE.md global e do projeto.
-- Orquestrador principal + subagentes SOMENTE Claude Haiku 5.5 (até 6 simultâneos), um worktree isolado por agente; orquestrador integra (merge), decide e revisa. Paralelizar o máximo (pedido explícito 22/10).
-- Cargo SEMPRE via `diagnostico/cargo-fast.sh <args>`: ram_guard 95%, CARGO_INCREMENTAL=0, target compartilhado, build -j12, testes 8 threads (TEST_THREADS=1 p/ MemoryPressure), lld (`-fuse-ld=lld`), sem debuginfo (dev/test DEBUG=0). Runtime de export: teto 90% RAM.
-- Disco: quando apertar (<8 GiB), liberar cache/artefatos obsoletos sem perguntar (pedido 22/10); `rm -rf` de pasta de workspace exige o usuário (trava do Claude Code).
-- Esperar processos em background por PID, nunca `pgrep -f` com o texto do próprio comando (loop de 1 h em 22/10).
-- Export AMD/Linux: VA-API H.264/HEVC no mesmo DRM node do Vulkan, nenhum pixel na CPU, sem fallback silencioso, sem FFmpeg no produto. Ledger de 3 slots (prevalece sobre "4 in-flight" do PLAN). `GpuRendering::Auto` falha fechado; `Off` = CPU explícito.
-- UI de export (pedido 22/10): opção "Export via CPU (manual)" desmarcada por padrão ⇒ export pela GPU; formatos sem rota GPU mostram CPU travado. CLI mantém `--hardware-export` explícito.
-- Entregas: UM .deb Ubuntu amd64 e UM .pkg.tar.zst Arch x86_64 (NUNCA aarch64). PR contra `storytold/filmcraft` main preparado SÓ localmente (sem push/PR). Crédito somente @Silvazrlq.
-- Preservar `/home/silvaz/Untitled.fcproj` e o pacote test1 em `dist-test/deb/`. Nunca fechar YouTube.
+## Retomada porte 0.18.0 (08/11/2026, pausado pelo usuário)
+- Worktree `worktrees/release-0.18.0`, branch `release/0.18.0-gpu-export`. Plano: `PLANO-0.18.0-GPU-EXPORT.md`. Nada foi enviado por push.
+- Verificado: `cargo check` e `clippy --workspace --all-targets -D warnings` limpos, fmt aplicado.
+- Não verificado: `cargo test --workspace` foi interrompido ainda compilando, antes de qualquer teste rodar.
+- Falta, nesta ordem: testes workspace; build release; Fase 5 na AMD (play/pause/scrub, H.264 e H.265 com `drm-engine-enc`, CPU, falha forçada); revisão do diff; `scripts/02-gerar-deb.sh` e `scripts/03-gerar-arch.sh`; relatório com comandos de push.
+- Lacunas: 37 efeitos e 5 transições (cube_spin, flip_over, fold_motion, morph_cut, film_dissolve) sem rota GPU, caem em CPU na prévia e no Auto. Teste de inventário T1 não criado. Item CodeRabbit não confirmado.
+- Compilar com menos de ~5 GB disponíveis faz `limite80.sh` recusar (rc=75): fechar programas antes.
 
-## Estado atual: 0.11.0
+## Estado atual (30/10/2026)
+- Upstream `storytold/filmcraft`: v0.12.0 publicada em 23/10 (tag `274c4cf8`); v0.14.0 publicada depois. Fonte da 0.14.0 em `/home/silvaz/FilmCraftV/filmcraft-0.14.0.tar.gz`.
+- Produto 0.12.0: worktree `filmcraft-0.12.0`, branch `port-0.12.0`. Pacotes em `dist/0.12.0/`.
+- Fork `Silvazrlq/filmcraft`: branch `integration/release` (versão 0.13.0, PR storytold#3112). Plano de merge com 0.14.0: `/mnt/project-files/planos/merge-0.14.0-plano.md`. Nada executado; aguardando ordem "começar".
+- Acesso GitHub: este projeto só lê `Silvazrlq/filmcraft`. Histórico do upstream exige liberação de `storytold/filmcraft`.
 
-### Retomada Codex — 23/10/2026 (em andamento)
+## Armadilhas (não repetir)
+- `fx.wgsl` roteia por faixa de opcode (64..=75 spatial, 96..=106 e 109 procedural). Opcode fora da faixa passa a imagem direto, sem erro.
+- `ram_guard` define o teto do cgroup pela RAM livre no início. Com release, o cgroup estrangula o rustc. Correção: `systemctl --user set-property --runtime filmcraft-ram-guard-<pid>.scope MemoryHigh=7500M MemoryMax=8000M`. Use JOBS 6–8.
+- `test --release --workspace` tem 228 alvos (~2 h). Rodar por último.
+- `xtask` precisa rodar de dentro do workspace. `xtask wasm` chama `rustup`; não atualizar toolchain durante build.
+- Em scripts, após `cd`, usar caminhos ABSOLUTOS de log.
+- `build-deb.sh` exige `LC_ALL=C` (readelf em pt_BR quebra o script).
+- Disco: quando cair abaixo de 8 GiB, liberar caches regeneráveis sem perguntar. `rm -rf` de pasta do workspace pode ser bloqueado pelo harness.
 
-- CHECKPOINT96% de uso/4% restante solicitado aos5%: `RETOMADA.md` atualizado; manifestohashes `diagnostico/retomada-20261023/checkpoint-96.json`, backup `integration-96.patch` + `integration-untracked-96.tar.gz`(3fontesnovas). Heartbeat `checkpoint-filmcraft-aos-5-de-cota` cumprido e PAUSED para não repetir. Não é pedido de parar/apagar trabalho.
-- Demo PESADA COMPLETA exportada e validada:642frames1920×1080,H.264642frameshardware, AAC48kestéreo,26,77675svídeo,44.867.861bytes;35,687s de export. Blur25nos6clipes/4transições/Lumetri/drop_shadowpreservados. FFprobecontou642,FFmpegdecodeintegral -xerror/-err_detectexplode semerros,contatosheetinspecionadoem `demo-contact.png`. Logs `demo-heavy-after2.stdout`, `demo-after-probe.json`, `demo-after-decode.log`. Não equivale a GUI/playback da timeline.
-- Paridade da fonteGPUDemo90/90 combinações PASS(incl1080p),tolerância2/255/oráculoCPUinalterados. Corrigidoserrohash64,fractassinado,divisãomantissa nearest-even e reassociação f32dasjanelas/trilhas. View sRGBcorrigida parausageTEXTURE_BINDINGapósfalha de storageusage;buildCLIatualPASS. Quarentena consertaerropartialsubmitsemíndice. Fontes atuaisnaCanonical0.11WIP, não commitarsemgates.
-- Vendor0.12jápronto/limpo: `filmcraft-0.12.0`, branch `upstream-0.12.0`, commita80860b6, diffexatamente7arquivosoficiaiscontra9492203b.14artefatosdetargetnestedexcluídos. Merge/portcustomizações AINDApendente. Clippyworkspaceintegrado0.11rodandoem `clippy-integrated.log`(sessão37108); testesworkspacextask/buildrelease/pacotes/PRlocalpendentes. Nenhum.pacotereleasenovo.
+## Pendências
+- 0.12: Fase 6 limpa no binário final (`matrix.sh`, `BENCH_N=3 bench.sh`, `negative.sh`); gates completos (`cargo xtask ci`, `test --workspace`, `test --release --workspace`); TODO(evidence) em `REPORT-0.12.0.md`; teste de instalação real dos pacotes (nunca feito).
+- PR local `pr/amd-gpu-resident-export-0.12.0`: `cargo check --locked --all-targets` commit a commit. Risco alto de conflito com PR #1256 do upstream.
+- 0.14.0: merge conforme o plano. Maior risco: egui 0.37, docking e ComboBox novos na UI; `gpufx` dividido em 8 arquivos; `transitions/` e `vfx/` com layout diferente do upstream.
+- Graphify da versão atual (regenerar após mudanças).
 
-- Atualização vigente: usuário reiterou subagentes; seis Luna 6 médio foram despachados conforme pedido humano original, com posse isolada em worktrees existentes. Planner, compositor, backend, paridade, revisão UI e auditoria de pacotes entregaram candidatos/pareceres reais. Builds serializados. A restrição Haiku dos arquivos locais foi superada pelo pedido humano explícito Luna desta conversa.
-- Canonical `filmcraft-0.11.0` está agora WIP sem commits: cinco patches validados montados, integração candidata da demo GPU e cinco arquivos de correção UI copiados. Não sobrescrever com base antiga. Worktrees originais preservadas.
-- UI: agente corrigiu aviso de GPU sobrescrevendo status de comandos; testes CPU intencionais agora habilitam CPU explicitamente, sem mudar default/habilitar fallback. Os nove targets antes vermelhos passaram: 55 testes; clippy UI PASS. Não equivale a aceitação GPU física.
-- Demo completa pesada ainda FALHA em fonte generator na versão anterior. Patch antigo demo-gpu22 recuperado, planner/GPU/backend integrados, mas paridade de CityNight ainda tem 1 ULP em coordenada cruzando janela (125/255 em um pixel). Não relaxar tolerância nem modificar referência CPU; integração conjunta em testes agora. OceanSunset/Aurora passaram 4 resoluções e 3 tempos.
-- 4K pesado (blur25/contraste30/transição): 30/30 HEVC hardware, decode integral PASS, sem software decode/fallback. Timings corrigidos e output byte-idêntico ao baseline pesado. Não foi necessário relaxar admissão RAM; recusa anterior não reproduzida com o host atual.
-- Fonte 0.12 fornecida pelo usuário na raiz: `filmcraft-0.12.0.tar.gz`, SHA256 `83022ffecdc03adc113d8aaa54e5cab999047a92d0d531821a4681a4751d7dd2`. Cargo.toml interno confirma0.12.0/Rust1.95; 1651 membros, 38.758.358 bytes expandidos, sem caminhos inseguros nem CHANGELOG. Usar esta fonte local para vendor, não baixar outra cópia.
+## Limitações declaradas
+- Só AMD RENOIR testado. Sem NVIDIA e sem HEVC Main10/NVENC.
+- 44→41 efeitos e 26+4 transições falham fechado (sem rota GPU). 2 mensagens de erro da UI ainda em inglês.
+- CBR −9,7% numa amostra de 3 s. Chroma U/V 32–35 dB sem explicação.
+- Tolerância VR chromatic 1,5e-2 sem prova definitiva.
 
-- Handoff relido (`RETOMADA.md`, este topo, `PLAN.md`, instruções globais e do produto). Base vigente confirmada: `port-0.11.0` em `1fc569bb`; cinco worktrees têm alterações não commitadas.
-- `wt-export-tests`: removidas duas mutações de produção abandonadas pelo teste (limite de quatro slots e inserção de factory no fim). Biblioteca export: 144/144 PASS. `wt-platform-fix`: quarentena passa a reter também o Arc do Display, impedindo `vaTerminate` de recursos incertos; testes de Drop reais. Biblioteca platform: 122/122 PASS.
-- `wt-ui-cpu`: teste reproduziu GPU indevida em MXF/H.264; corrigido `gpu_capable` para verificar o contêiner. Dez testes `export_ui` PASS, biblioteca UI 200/200 PASS. Suíte completa tem falhas em outras telas; comparação com a base intacta em andamento, sem alegar gate verde.
-- Revisão Haiku pelo CLI local falhou `ECONNREFUSED`; nenhum resultado de revisão delegada. Execução continua inline, sem substituir modelo por outro proibido nas instruções globais atuais.
-- GitHub oficial confirmou v0.12.0 publicada em 23/10, alvo `274c4cf85ba638d4b6f867d97ca3f6478a993c8d`. Notas salvas, sem baixar binários. Migração ainda não iniciada.
-- Evidências e ledger: `diagnostico/retomada-20261023/`. Nenhum novo pacote, push ou instalação nesta retomada.
+## Organização das pastas (`/home/silvaz/FilmCraftV`)
+- Manter: `.git/`, `upstream/`, `worktrees/`, `filmcraft-0.12.0/`, `dist-0.13.0/`, `dist-test/`, `docs/`, `scripts/`, `tools/`, `diagnostico/`, `target/` (só apagar se o usuário decidir), `filmcraft-0.14.0.tar.gz`, `README.md`.
+- Arquivado em 30/10 em `diagnostico/archive-obsoletos/`: memória antiga completa, RETOMADA, PLAN, PLANO-CODERABBIT, RESPOSTAS-CODERABBIT, PROMPT-CONTINUAR.
+- `worktrees/*.log`: logs de gates de 22–23/10. Mantidos como evidência; conclusões estão neste arquivo.
 
-- Produto: `filmcraft-0.11.0` (branch `port-0.11.0`, base vendor `upstream-0.11.0` = release oficial v0.11.0 via tar.gz). Export estrito H.264+HEVC com FX (76 allowlist) e transições (75/108) funcionando; regressão 0.10→0.11 idêntica.
-- Gates: fmt PASS; clippy --workspace --all-targets -D warnings PASS (4 commits fix(clippy)); `cargo test --workspace` e `xtask layers/assets/wasm/ci` PENDENTES (parou por disco cheio).
-- fx_tests: 5 falhas corrigidas (harness effects::apply; block_dissolve recíproco; VR atan2 + orçamento 1,5e-2 só vr_chromatic_aberrations).
-- Pacotes (debug, antes dos commits de clippy): `dist-test/0.11.0/ubuntu-amd64/…deb`, `dist-test/0.11.0/arch-x86_64/…pkg.tar.zst`. Refazer em --release no fim.
-- Branch PR local: `pr/amd-gpu-resident-export-0.11.0` (worktree `filmcraft-pr`, 8 commits, sem trailer IA). Commits ainda não verificados um a um (PLAN exige verdes).
-- Em andamento (worktrees `wt-*`, branches `wt/*`): ui-cpu (opção CPU manual), platform-fix (EACCES, Drop em quarentena, testes HDR/probe), export-tests (precedência NVENC>VA-API>software, 3 slots, export.formats, contadores), resident-fixes (admissão RAM 4K + timing de estágios no caminho residente), cli-signal (SIGINT/SIGTERM limpa .tmp).
-- Fase 6: scripts prontos em `diagnostico/phase6/` (fixtures/matrix/bench/negative); rodar com binário --release após merges. Relatório final rascunho: `diagnostico/final-report/REPORT-0.11.0.md`; PR description: `diagnostico/final-report/PR-DESCRIPTION.md`.
-
-## Pastas (raiz /home/silvaz/FilmCraftV)
-
-- `filmcraft-0.11.0/`: produto atual (worktree `port-0.11.0`); grafo Graphify em `graphify-out/` (ignorado).
-- `upstream/`: NÃO é cópia do upstream: é o checkout original do repositório git do produto e contém o `.git` COMUM de todos os worktrees (branches, histórico, vendor, port, PR). Apagar = perder tudo. Seu próprio checkout está na branch antiga `codex/amd-vaapi-multicodec` com alterações staged históricas.
-- `filmcraft-0.10.0/`: obsoleto (limpo, branch `port-0.10.0`), mas ainda hospeda o target compartilhado e as fixtures `target/acceptance-20261022`; remover depois de mover (ver "Organização de pastas").
-- `filmcraft-pr/`, `wt-*/`: worktrees (PR e subagentes) → mover para `worktrees/` quando os agentes terminarem.
-- `voice-worker/`, `worker-vulkan/`: insumos do empacotamento (worker de voz e whisper-cli Vulkan) → `tools/`.
-- `diagnostico/`: logs, evidências, scripts (manter). `dist-test/`: pacotes de teste (manter). `docs/`: planos.
-- Repo raiz `Silvazrlq/filmcraftv` é separado do repo do produto (origem storytold/filmcraft).
-
-## Histórico (registros cronológicos; podem estar superados pelo topo)
-### Validação da migração — em andamento
-Metadata locked passou:54pacotes, todos0.10.0, target exclusivo filmcraft-0.10.0/target. Iniciado cargo check GUI+CLI locked/offline, um job, guard95; log diagnostico/migration-0.10.0/check-app-cli.log. Não há resultado de compilação ainda.
-
-Consulta de status21/10: fonte0.10 confirma83GPU_EFFECTS,108GPU_PARITY_IDS e4transições semrota(cube_spin,flip_over,fold_motion,morph_cut). Contagens são candidatas, não cobertura aceita. Exporter::new_with_admission segue erro de integração incompleta e render_nv12_buffer_coded segue unsupported. Metadata54pacotes0.10 passou; checkGUI/CLI ainda compilando dependências. Usuário recebeu distinção integrado/candidato/aceitação e pendências.
-
-Check GUI+CLI0.10 passou em7min11s, guard95 pico74,493%, cleanup_verified true;7warnings GPU/platform herdados. Ajustada apenas formatação em28arquivos0.10 apontados pelo cargo fmt; confirmar fmt e checks focados após formatação. Nenhum executável/pacote0.10 validado ainda.
-
-### Entrega vigente — correção explícita final do usuário
-AMBOS os pacotes são x86_64. Ubuntu: UM .deb amd64. Arch Linux: UM .pkg.tar.zst x86_64. NÃO compilar/entregar aarch64 nesta entrega. A interpretação anterior aarch64 foi erro do assistente e está revogada. Separar fonte limpa para o usuário subir branch/PR contra main; não realizar push/PR automático. Reutilizar os mesmos binários x86_64 nos dois pacotes, com dependências/formatos próprios de cada distro; não colocar runtime Debian no Arch. Organizar fora do Git em dist-test/0.10.0/ubuntu-amd64 e dist-test/0.10.0/arch-x86_64, com hashes e manifesto. Nenhuma compilação ARM foi iniciada.
-
-Testes SDR colr0.10:2/2passaram, primeira compilação de testprofile8min31s, execução0,12s, guard95 pico77,346%, cleanup_verifiedtrue. Próximo:admissãoAMD e regressões afetadas. Escopo de distribuição confirmado SOMENTE x86_64 para Ubuntu eArch.
-
-PreparaçãoPR: vendor9674 é commit sintético e não deve ser enviado como se fosse a tagoficial. Buscada tagoficialv0.10.0 com blob:none/depth1/semoutrastags (semreleasebinários). Após encerrar mergevendor, preparar ramo separado baseado na tagoficial e aplicar apenasoverlaylocal vendor->port; preservar história de migração, semrebase/push.
-
-### Checkpoint no limite da conta — 21/10/2026
-Ferramenta de uso confirmou100% da janela5h e63% semanal; renovação5h em 21/10/2026 às13:40 Recife. Nenhuma nova frente/build iniciada após aviso.
-Último teste encerrado: LensBlur bit-idêntico1/1passou, compile2min57s, guard95 pico80,598%, cleanup_verifiedtrue. Já passaram checkGUI/CLI, fmtall, SDR2/2 e admissãoAMD2/2. Não repetir sem alteração. Fonte0.9 reconferida:1448hashes eíndiceintactos.
-0.10 está com conflitos resolvidos/staged, mas mergecommit AINDA PENDENTE. TagGitoficialv0.10.0=cdf43fd foi buscada leve; futuro ramoPR deve partir dela e carregar só overlaylocal, semupstreamduplicado. Nenhum push/PR feito.
-Pacotes/executáveis0.10 AINDA NÃO GERADOS: entregar Ubuntu.deb amd64 e Arch.pkg.tar.zst x86_64, semARM. EmissorArch candidato está com agenteacceptance/worktreeUI; conferir relatório/patch e testes antesintegrar. Builds próximos são exclusivos target0.10, guard95. Faltam Basic3D/preview atual, buildreal, validação/empacotamento2distros e grafo0.10. Estado detalhado eordem de retomada:diagnostico/migration-0.10.0/ACTIVE.json.
-
-### Retomada e nova ordem explícita
-Usuário pediu continuar após renovação. Ordem: terminar migração/organização e pacotes x86_64 atuais; corrigir o exportestrito; gerar .deb de teste assim que soluçãoverificada; depois continuar pendências do plano. Não relaxar residênciaGPU nem usar fallbackCPU/FFmpeg. Janela5h consultada apósretomada:0%usada (semanal63%); não repetirtestesaprovados.
-
-PR alvo confirmado pelo usuário: main do OFICIAL storytold/filmcraft (não Silvazrlq/filmcraftv). RootworkspaceGit é Silvazrlq/filmcraftv, separado doGitproduto cuja origeméstorytold/filmcraft; prepararfonte limpa noGitproduto/branchbasev0.10.0. `upstream/.git` é common Git dir dosworktrees0.9/0.10: NÃO apagar upstream como duplicata. Algunsrelatóriosantigos dizemconflitos9/10 por estado anterior/saídacondensada; consulta raw rtkproxygitconfirma0conflitos atuais.
-Archcandidate review apontou publicação parcialpkg/hash e dependênciasArchfixas; fixesdelegados, nada integrado ainda.
-
-Crédito para contribuição confirmado pelo usuário: somente@Silvazrlq. Não adicionar nomepessoal/entradapeople.toml nem perguntar novamente.
-
-Basic3D escala0.10:1/1PASS via binaryrenderjácompilado. Preview sRGB+4transições está compilando WGPUTEST0.10 exclusivo novo target sobguard95; não há buildoutroconcorrente. Archreviewround1 pediu atomicidade e dependênciasELF; implementadorcorrigindoisolado. PRcontraoficial confirmado; apenas@Silvazrlq. GitHubconsultado:Silvazrlq/filmcraftv fork=false; não foi confirmadoforkemSilvazrlq/filmcraft. Entregarlocalbranch/patchlimpo, sempublicar.
-
-PreviewGPU0.10(sRGB+4transições):1/1PASS em0,47s, compile7min22s, guard95 peak56,17%, cleanup_verifiedtrue. Iniciadobuild executáveisGUI/CLI x86_64 no target0.10, perfildev otimizadoigualpacotesdetesteanteriores. Não é releaseLTO/aceitaçãoperformance. Logmigration-0.10.0/build-app-cli.log.
-
-AGENTSglobal relido após pedido explícito: /home/silvaz/AGENTS.md e /home/silvaz/.codex/AGENTS.md. Política vigente: gstack apenasbrainstorm/spec; não usar em implementação/depuração/testes/revisãofinal. Superpowers rege execução; somenteLuna em subagentes, no máximo6, escopo verificável/worktreesisoladas, controle/revisãofinal do principal. Respostas curtas; compressãoLLMLingua só quando útil, sem alterar código/config/caminhos/erros/evidência literais. Não repetir inspeções/testes já comprovados.
-
-Global relido NOVAMENTE após edição do usuário: Graphify deve preceder exploração/leitura bruta do repositório; GitNexus somente impactos cruzados (pacotes/deps/serviços), GitHub descrição/estadofinal/diffescopado semhistóricoextenso. Grafoatual0.9 consultado como mapa defasado; gerar0.10 apósbuildserial. Gstack continua apenas brainstorm/spec. CAVEMANcompact/respostascurtas, Superpowers, Luna somente eprincipalrevêintegra.
-
-Após pedido de subagentes:4Lunas retomados em tarefasindependentes(worktreesexistentes):interoptransporteVA/GPU;queuecontratosbudget/callerexport;repackcompositor/materializaçãoresidente;acceptanceprojeçãoPRlimpa. Nenhum build/testeGPUdelegado. Integração/revisãofinaleumúnicobuildserialcomprincipal; aindaaguardandobuildGUI/CLI. NovasAPIsharedprecisamcontratoreconciliadoantesintegração.
-
-Causa concretadoexport(mapeada porLuna):Session::new decodedVAusava vaCreateSurfaces attrsNULL eDisplayprimeironódisponível; nãoNodeVulkan/LINEAR0. Encoderdiagnósticojátemalocaçãolinear,decoder não. Planejada correçãoFFIisolada emworktreei18n/plataforma comLunaExtraHigh(justificativaAGENTS:FFI/ownershipcrítico); demaiscontratosLunaMedium; nenhumtestehardwaredelegado.
-
-Build nativoGUI+CLI0.10 concluído:27min08s,guard95,pico73,043%,cleanup_verifiedtrue. Primeirobuildfrio(targetnovo)feito; próximosincrementaisreusamdependências. Binários emfilmcraft-0.10.0/target/debug; perfildevotimizado. Próximo:versões/ELFx86, fecharmerge/projeçãoPR e validar pacotesbaseline; depoisintegrarcorreçãodoexport.
-
-## 2026-10-21 — Redistribuição de subagentes e merge local
-
-Cinco frentes Luna ativas: decoder VA LINEAR/node exato (xhigh por FFI), composição GPU/metadata (medium), reservas/fila (medium), acesso a samples comprimidos (medium, leitura), empacotamento (medium, leitura). Worktrees isoladas para alterações; integração/builds apenas no principal. Contrato de IDs por receipt e plano residente metadata-only aprovado; gate global continua fechado. Merge local da migração concluído em `e100286`; 165 paths staged sem conflito e diff-check passou antes do commit. Nenhum push. Restam 5,5 GiB no disco; não iniciar outro build pesado sem avaliar espaço.
-
-Shared Graphify 0.10 refreshed at filmcraft-0.10.0/graphify-out: 31644 nodes,82140 edges,878 communities,1134 code+109 Markdown,0 failed sources; guard95 peak68.238%,cleanup_verified. Product binaries copied and stripped to target/package-inputs/0.10.0-x86_64 (149MiB), original debug outputs preserved; CLI version0.10.0 verified. Not yet final packages.
-
-## Resident export implementation in progress
-
-Strict decoder patch applied after review: valid Git patch headers; exact R8/GR88 layer shape, full checked plane extents and nonoverlap. Physical test is compiling under guard95, log test-decode-linear-physical.log; not yet proven. Reservation test attempt compiled after fixing mutable test binding, then 3 passed/2 failed due faulty retained-slot expectation and resulting test-ledger pollution. Independent review found split-atomic parent/child retirement lostwake and retry after caught panic; escalated to Luna xhigh. Compressed MP4/H264 source reader + authorized engine companion and metadata-only render/repack patches delivered, pending independent review/tests. No CPU fallback enabled, no global export gate removed, no final package generated.
-
-User priority changed: final Ubuntu0.10.deb MUST export successfully; baseline package exists (56404138B,SHA256e9c4d51b20a7c48b2572ae13d2d2dbf702e497b88deaf76746bbe7872c57f3c9) with metadata/ELF/payloadversions/hash verified but strict export remainsblocked. It is explicitly INTERMEDIATE and not final acceptance. Physicaldecoder compile resumed; importer, compressedSourceProvider bridge and minimal serialresident job wiring prioritized. NoArch or publicPR work until exportvideo proven.
-
-## 22/10/2026 — Retomada do export
-
-Teste físico VA H.264 LINEAR concluiu PASS1/1 (0,73s;compile4m56s). Integrados patches de reservas/ciclo de vida, plano metadata-only, repack/compositor GPUflat, leitura comprimida autorizada e branchserial do Exporter; ainda sem factory nativa completa, portanto não confundir com export funcional. CheckGPU/codecs/media passou em22,22s após corrigir importInputTransform e APIwgpu30 ErrorScopeGuard.pop. Testes residentes filtrados compilando, log test-resident-foundations22.log. Criado projeto de aceitação sintético320x180/24fps/2s comH264+AAC em target/acceptance-20261022; nenhum projeto do usuário modificado. /home/silvaz/Untitled.fcproj não existe nesta retomada.
-
-Liberados9021595648bytes apenas de cacheincrementalpróprio0.10 para permitirnovo build;fontes,binários,pacotes e0.9 preservados. AGENTSglobais relidos após pedido, regras mantidas. Exportjobagent editou indevidamente3arquivoscanônicos; alterações foram preservadas, escritas interrompidas e finalização movida para worktreeisolado, semreset do trabalhoanterior. Root revisou e aplicou o ajuste final. Gstack não usado nesta implementação.
-
-22/10: PASS residentfoundation16, NV12layout2, renderplan20 (2overlap). Platform+engine checkPASS. Physicalstrictencoder initially failed wgpusnatchlock recursive; backtracepointed Buffer.as_hal guard overlappingTexture.as_hal. Rootshortenedborrowedhandle guards whileprivateownersretainresources throughtransfer; physicalencoderPASS2/2(0.13s), exactAMD226:128,1920x1088 IDR+P,shortbuffernegative. Sameguardissue fixed in importedbufferownershipbarrier. NewactualVAdecode->VulkanDMA-BUF->GPUrepack physicalprobePASS1/1(0.10s), withoutsourceCPUreadback/upload. CompleteMP4+audio stillPENDING native session; do not markexportfixed yet.
-
-## 22/10/2026 (tarde) — EXPORT ESTRITO COMPROVADO na fixture 320x180
-Binário CLI 0.10 (build 09:37, fonte atual): `export --hardware-export` H.264 gerou 48 quadros, 403092 B, determinístico (2 execuções iguais). ffprobe: H.264 High 320x180, 48/48 quadros, AAC 48 kHz estéreo; `ffmpeg -f null` decodifica sem erro; quadros 0 e 47 corretos (contador 0..47). Contra export de software: Y 41,5 dB, SSIM 0,98 (U 34,6/V 32,0 dB: diferença de repack croma, anotar). PSNR vs input.mp4 ≈24 dB tanto no estrito quanto no software (mesma base; não é regressão da GPU).
-Telemetria no MESMO processo (`filmcraft-cli run -`, perf.stats antes/depois): export.hardware frames 0→48, sessions 0→1, declined 0; decode.framesDecoded/samplesDecoded 0 (nenhum decode por software); decode.hardware frames 600, sessions 48 → CADA quadro abre nova sessão VA e redecodifica desde o keyframe (GOP 24 ⇒ ~12,5 quadros/saída). Funciona, mas é gargalo em 1080p: PENDÊNCIA otimizar com sessão de decode persistente/sequencial.
-A falha anterior "AMD resident H.264 settings were not admitted" era do binário velho; resolvida pelo build 09:37.
-Demo embutida: usa `Generator::Demo` (fontes procedurais, não arquivos); modo estrito falha fechado por desenho (CpuFallbackRequired). Para testar efeitos/transições pesados no caminho GPU é preciso fixture file-backed + compositor residente com FX/transições (ainda NÃO implementado).
-Build GUI+CLI final (GUI antigo era de 21/10): iniciado sob guard95, log diagnostico/migration-0.10.0/build-app-cli-final22.log. Depois: empacotar UM .deb Ubuntu amd64, extrair o executável do pacote e repetir o export. Disco: ~6,9 GiB livres.
-
-### 22/10/2026 — .deb de teste COM export estrito (0.10.0-2)
-Build GUI+CLI final ok (guard95, cleanup_verified). Pacote: dist-test/0.10.0/ubuntu-amd64-export/x86_64/filmcraft-0.10.0-2-linux-x86_64.deb (56988272 B, sha256 5eafbd8fba3c589744e407fc35da06051f8c601358408cd98ec6d14469d2da7c). dpkg Depends ok (libva2/libva-drm2/libvulkan1...). Executável extraído do .deb (sem instalar) exportou a fixture 320x180 com --hardware-export: 48 quadros, H.264 decodifica sem erro, MP4 BYTE-IDÊNTICO ao do build direto. Pacote intermediário anterior (0.10.0-1) preservado. GUI do pacote não foi exercitado.
-Armadilha: build-deb.sh exige LC_ALL=C (readelf em pt_BR imprime "Máquina:" e o script falha com "wrong ELF architecture"). Entradas: target/package-inputs/0.10.0-x86_64-r2. Cache incremental do target 0.10 removido (3,4 GiB) p/ caber o pacote; disco ~4 GiB livres; próximo build precisa de espaço (considerar liberar filmcraft-0.9.0/target só com autorização do usuário).
-PRÓXIMO: efeitos por camada no compositor residente (reusar FxStage::job/record em composite_resident_flat crates/gpu/src/lib.rs:1030 + relaxar travas amd_resident.rs:319-329), depois transições, decode persistente (cursor por item, só reorder==0), HEVC residente (VaHevcEncoder tem encode_gpu_nv12; falta construtor LINEAR e gate em amd_resident.rs:144). "Create PR" foi cancelado pelo usuário: nada commitado/pushado.
-
-### 22/10/2026 — EFEITOS POR CAMADA no export residente (implementado e validado na fixture)
-Mudança: `crates/gpu/src/lib.rs` (`composite_resident_flat` agora usa `resident_layer_groups`: desenha a fonte NV12 no working image via `FxStage::job/record` e depois a camada com o resultado; lista `RESIDENT_FX_DIVERGENT` recusa mosaic, corner_pin, wave_warp, rgb_split, ellipse, emboss, block_dissolve, vr_chromatic_aberrations, vr_plane_to_sphere, vr_projection, vr_rotate_sphere — divergiram CPU×AMD em fx_tests::gpu_effect_catalog_family_parity_requires_adapter na 0.9; REVALIDAR em 0.10 e efeitos fora do conjunto testado não têm paridade provada) e `crates/platform/src/amd_resident.rs` (gates relaxados p/ efeitos; `fx_working_bytes` entra em frame_bytes e work_bytes: 3×RGBA32F por nó com efeito, conservador). Transições e blends que leem o destino continuam recusados.
-Prova (CLI build 12:14, fixture 320x180 + gaussian_blur 6 + brightness_contrast +25/+30): export estrito 48 quadros, decodifica ok; vs export de software com os mesmos efeitos: PSNR 41,3 dB, SSIM 0,9965; vs sem efeitos ≈19,9 dB (efeito aplicado de fato); imagens visualmente idênticas. perf.stats: export.hw frames 48, sessions 1, declined 0; decode software 0. Com `mosaic` o export estrito FALHA FECHADO (unsupported: strict GPU plan rejected ... mosaic). Fixtures em target/acceptance-20261022 (fx.fcproj, mosaic.fcproj).
-Não feito: clippy/testes unitários novos, GUI. Próximo: transições no residente (composite_required já faz dois lados + TransitionCatalogStage::draw; falta variante residente com dois leases), decode persistente, HEVC.
-
-### 22/10/2026 — TRANSIÇÕES no export residente (implementado e validado na fixture)
-Mudança: `crates/gpu/src/lib.rs` `composite_resident_flat` agora percorre os passos do plano (`composite_resident_steps` + `draw_resident_layers`): camadas no canvas; cada transição renderiza os 2 lados em `transition_inputs[i]`, SUBMETE o encoder pendente (o `TransitionCatalogStage::draw` faz seu próprio `queue.submit`) e desenha no canvas. `amd_resident.rs`: gate admite nós `GpuGenerated{route:"transition"}` só com ops de transição e `DecodedMediaSource` só com efeitos; blends que leem o destino continuam recusados. Whitelist de transições do compositor (`validate_required_routes`): flare, blur_dissolve, dip_to_black, dip_to_white.
-Prova (CLI build ~12:3x, tx.fcproj: 2 clipes de 48 quadros, dip_to_black 16 quadros no corte): export estrito 96 quadros, decodifica ok; vs software Y 41,9 dB / SSIM 0,989 (mínimo por quadro Y 41,3 dB; quadro central idêntico). perf.stats: export.hw frames 96, sessions 1, declined 0; decode software 0; decode VA 1400 quadros/112 sessões (decode persistente continua pendente). `cross_dissolve` falha fechado (unsupported) por não estar na whitelist.
-Em andamento: teste de paridade completa de transições no AMD (log diagnostico/migration-0.10.0/test-transition-parity22.log) para ampliar a whitelist só com ids que passam.
-
-### 22/10/2026 — Limpeza de armazenamento (pedido do usuário)
-Removidos (obsoletos, regeneráveis/sem referência ativa): diagnostico/goal-20261017-resident/arm64-toolchain (1,5 GiB; aarch64 foi revogado) e diagnostico/migration-0.8.0/ui-profile (3,3 GiB; perfil de teste da 0.8). O libstdc++6 amd64 .deb usado por build-deb.sh foi PRESERVADO em dist-test/0.10.0/inputs/ (novo caminho p/ FILMCRAFT_LIBSTDCXX_DEB_X86_64). Disco estava em 1,2 GiB livres antes.
-
-### 22/10/2026 — Paridade medida na 0.10 e listas de permissão (revisão Haiku aplicada)
-Efeitos: teste `gpu_effects_match_cpu_exactly` (AMD RADV RENOIR): 42 ids sem caso ruim antes de parar em `replicate` (falta oráculo CPU NO TESTE, não divergência). Teste de famílias: só block_dissolve, vr_chromatic_aberrations, vr_projection, vr_rotate_sphere divergem na 0.10 (mosaic/corner_pin/wave_warp/rgb_split/ellipse/emboss/vr_plane_to_sphere agora passam). `gpu_wave_warp_and_strobe_follow_clip_seconds` falha por falta de oráculo `vfx::apply` no teste; `gpu_block_dissolve_matches_cpu_hash_oracle` falha de verdade (índice 4559: 0.25 != 0.0165). Export residente agora usa ALLOWLIST `RESIDENT_FX_PARITY` (76 ids = união dos 42 + famílias que passam) em vez de denylist.
-Transições: novo teste ignorado `per_id_parity_report` (crates/gpu/tests/transition_catalog.rs) → 75/108 PASS, 33 FAIL (whip spin_3d slice clock_wipe* radial_wipe* star_wipe plateau_wipe burn_alpha shape_dissolve vr_iris_wipe cross_zoom* zoom_blur film_roll pop_motion split_legacy center_split band_slide text_animator travel_motion spin_motion roll_3d block_motion chaos grunge tv_power vr_light_rays vr_mobius_zoom frame flip_motion page_peel). Whitelist `TRANSITION_AMD_PARITY` = 75 ids (inclui cross_dissolve, push, dip_to_*). Evidência: diagnostico/migration-0.10.0/transition-parity-per-id22.txt.
-Revisão independente (Haiku, só leitura): sem bug de ordem de comandos/aliasing/escopo de erro/panic; aplicados: allowlist de efeitos, fx_working_bytes só conta nós com Effect. Registrado: rejeição de rota ocorre DEPOIS do decode (custo de decode no erro; fail-closed).
-E2E (fixture 320x180, estrito vs software): fx blur+B/C Y 41,0 dB; mosaic+blur+B/C 42,3 dB; dip_to_black 41,9 dB; cross_dissolve 41,4 dB; block_dissolve FALHA FECHADO. fmt ok; clippy (gpu/platform/export) sem avisos.
-Armazenamento: mais 2,1 GiB de executáveis de teste/CLI superados removidos do target 0.10; disco ~7,9 GiB livres. Disciplina: usar `rtk` em todo shell; ram_guard exige `--` antes do comando se o comando tem flags `--test`.
-
-### 22/10/2026 — .deb 0.10.0-3 (efeitos + transições no export estrito)
-dist-test/0.10.0/ubuntu-amd64-fx/x86_64/filmcraft-0.10.0-3-linux-x86_64.deb (57023750 B, sha256 f25946545cec00b2f100bfb9f099d7afeebe2d03d648939e7b80b9b454b25a9e, dpkg ok). CLI extraído do pacote (sem instalar) exportou fx.fcproj (2 s) e tx.fcproj (dip_to_black, 4 s) com --hardware-export: decodificam e são BYTE-IDÊNTICOS aos do build direto. Entradas: target/package-inputs/0.10.0-x86_64-r3; libstdc++ amd64 em dist-test/0.10.0/inputs. Pacotes anteriores (0.10.0-1, -2) preservados. GUI não exercitado.
-PRÓXIMO: HEVC residente (VaHevcEncoder::resident_on_node/new_hevc_resident_linear em va.rs ~1533 + gate amd_resident.rs create_session; coded size CTU 64), depois decode persistente (cursor por item, só reorder==0), Arch x86_64, branch limpa p/ PR.
-
-### 22/10/2026 — HEVC residente: infraestrutura pronta, MAS BLOQUEADO (fail-closed)
-Adicionado (compila, fmt ok, clippy sem avisos): `va::hevc_encode_caps_on_node`, `EncodeSession::new_hevc_resident_linear` (entrada LINEAR no nó DRM exato, sync limitado), `VaHevcEncoder::resident_on_node/new_resident_linear/with_session`, enum `ResidentEncoder {H264,Hevc}` em `amd_resident.rs`, alinhamento de coded size 64 p/ HEVC, checagem coded size do encoder == admitido, admissão em `platform/src/lib.rs` aceita HEVC.
-PROBLEMA (medido, fixture 320x180, `--format hevc --hardware-export`): exporta 48 quadros e o arquivo decodifica, mas só o IDR (quadro 0) é correto; os P saem corrompidos (PSNR ~9–11 dB vs H.264 estrito, ffmpeg: "cu_qp_delta 55 is outside the valid range [-26, 25]" = bitstream dessincronizado). O MESMO encoder HEVC com upload pela CPU (`--format hevc` sem a flag; perf.stats hw frames 48) é correto (55,9 dB). Descartados por teste: layout das superfícies recon (alocar só a entrada LINEAR e recon nativas → saída idêntica ao byte; revertido) e bitrate (1500/8000/30000 kbps → mesmo erro). Hipóteses abertas: PPS/SPS escritos à mão (cu_qp_delta_enabled_flag vs QP por CU emitido pelo driver em CBR; `pic_fields` bit 9) divergindo do slice emitido; sincronização cópia Vulkan→VA antes do encode; flags de referência RPS dos `reference_frames`. Próximo passo sugerido: teste físico IDR-only (keyint=1) e HEVC com rate control CQP/VBR para isolar; comparar bytes do PPS/slice header entre os dois caminhos.
-Gate: `RESIDENT_HEVC_VERIFIED=false` em `amd_resident.rs`; export HEVC estrito retorna "unsupported: AMD resident HEVC is not enabled..." sem criar arquivo. H.264 estrito (fx e tx) permanece BYTE-IDÊNTICO ao anterior. Nenhum .deb novo gerado (pedido do usuário); último .deb é 0.10.0-3 e NÃO contém o código HEVC.
-
-### 22/10/2026 — HEVC residente: experimentos (resultado)
-Haiku (só leitura) comparou os caminhos: SPS/PPS/slice header concordam com as structs VA; `picture()` e `encode_hevc` são compartilhados com o caminho CPU (correto). Experimentos com chave temporária (removida) em fixture 320x180: `keyframeDistance=1` (GOP só IDR) → HEVC residente CORRETO (0 erros, 39,2 dB vs H.264 estrito) = defeito é só nos quadros P. Enviar sequence/RC misc em todo quadro, enviar VPS/SPS/PPS em todo P e remover bit low_delay → saída IDÊNTICA ao byte (não é a causa). Layout recon e bitrate já descartados. Hipóteses restantes (ranking Haiku): (1) export/import da superfície de entrada VA a cada quadro em vulkan_import.rs:744/783 — experimento: manter sessão LINEAR mas preencher a entrada por upload CPU para ver se P normaliza; (3) LINEAR só como diagnóstico; (6) Display::open_node vs shared(). Gate `RESIDENT_HEVC_VERIFIED=false` mantido; binário reconstruído sem a chave temporária.
-
-### 22/10/2026 — HEVC RESIDENTE CORRIGIDO E HABILITADO (gate removido)
-CAUSA RAIZ: `H264ResidentSession` congelava o `sample_entry` na criação (antes do 1º encode). `VaHevcEncoder` só atualiza o `hvcC` com os parâmetros reais do driver após o primeiro IDR (`self.hvcc = actual`, hevcenc.rs ~395); o mux usava o hvcC escrito à mão → P decodificava como lixo (cu_qp_delta). CORREÇÃO: `amd_resident.rs` `sample_entry()` agora lê o entry VIVO do encoder e reaplica `signal` (campos `signal`, `signal_in_stream`); H.264 inalterado (entry estável). Gate `RESIDENT_HEVC_VERIFIED` e chave temporária removidos.
-Provas (build atual): 320x180 HEVC estrito: 0 erros, 54,2/53,2/56,0 dB vs H.264 estrito (acceptance/fx/tx). 1080p (fixture ffmpeg testsrc2 3 s, hd/hd.fcproj; hdfx = gaussian_blur 8): 72 quadros, 0 avisos de decode; H.264 44,3 dB e HEVC 44,3 dB vs export de software; com blur 52,3/52,4 dB. Tempo (72 quadros 1080p): estrito 3,6 s (sem fx; software 3,8 s), com blur estrito 5,0 s vs software 9,5 s. Gargalo remanescente = decode que redecodifica o GOP a cada quadro.
-Fixtures: target/acceptance-20261022/hd/. Último .deb continua 0.10.0-3 (SEM HEVC residente). Nenhum .deb novo gerado (pedido do usuário).
-
-### 22/10/2026 — DECODE PERSISTENTE no export residente (implementado e validado)
-Mudança (`crates/platform/src/amd_resident.rs`): `DecodeCursor {item, used, decoder, entry, last_fed, _dpb}` em `Vec` na sessão. `decode_target` reaproveita o decoder quando `info.reorder==0`, mesmo item e mesmo sample entry e `target_index == last_fed+1` (casa por POSIÇÃO: dois clipes da mesma mídia numa transição têm o mesmo item_id); senão caminho antigo (decode desde o sync) e guarda o novo decoder (se não houve flush e a reserva `cursor_allocation` coube). Despejo: no início de cada quadro `retain_mut(take(used))` descarta cursores não tocados no quadro anterior (todas as leases do quadro anterior já foram retiradas). Erros/pânico após submissão: `mem::forget(cursor, dpb)` (mesma política do caminho antigo); Drop/quarantine esquecem os cursores. Quadros repetidos (target == last_fed, p.ex. head handle congelado numa transição) caem no caminho antigo.
-Provas (CLI atual, saída BYTE-IDÊNTICA aos exports anteriores em fx, tx, cd e 1080p h264/hevc com e sem blur): fx decode VA 48 quadros/1 sessão (antes 600/48); tx 341/27 (antes 1400/112; resto = head handle repetido); 1080p 72 quadros: 3,6 s → 1,6 s sem efeito, 5,0 s → 3,3 s com blur. clippy/fmt limpos. Revisão independente (Haiku) em andamento. Sem teste unitário (exige GPU AMD) — a evidência é a identidade byte a byte.
-Nenhum .deb novo (pedido do usuário). Último .deb 0.10.0-3 NÃO tem HEVC residente nem decode persistente.
-Revisão Haiku do decode persistente aplicada: cursor NÃO segura mais slot do ledger global (só 3 slots; impedia o 2º cursor) — memória checada por `cursor_fits` (folga do host ≥ 2× superfícies) e `MAX_DECODE_CURSORS=4`; `forget` só se houve submissão VA (`submitted`); `encode_frame_inner` retorna erro se a sessão está em quarentena. Resultado: tx 296 quadros/18 sessões (antes 1400/112), saídas BYTE-IDÊNTICAS (fx, tx, cd, 1080p h264/hevc ± blur); clippy/fmt limpos. Pendências registradas (baixas): cursor não compara o Arc da fonte; caminho de reuso não repete a checagem de PTS duplicado; `reorder`=0 p/ perfis 100/110/122/244 com constraint_set3 (crates/h264/src/params.rs:507, fora do escopo). Quadros repetidos (head handle) ainda re-decodificam.
-
-## 22/10/2026 (noite) — MIGRAÇÃO PARA 0.11.0 (pedido do usuário)
-Base: `filmcraft-0.11.0.tar.gz` na raiz (sha256 d1da3d59…db85df), extraído em `diagnostico/migration-0.11.0/upstream-extract` (sem .git/target; Cargo.toml = 0.11.0). Release oficial v0.11.0 (GitHub, publicada 22/10/2026; commit 74242b51…): 37 commits / 53 arquivos desde v0.10.0 — hardening de decoders AV1/MPEG-2 + fuzz tests (#1795), CLI `file.exportMedia` espera o export (só `wait:false` explícito não espera) (#2388), reabrir saída de áudio falha (#2555), duração de áudio MP4 danificado sem alocação gigante (#1987), AAF/OMF não sobrescreve arquivos existentes (#2023), auto-save ordenado por tempo real (#1955), macOS pergunta se salva no Cmd-Q (#2006), CI nix/Sonar/CodeRabbit, README; FreeBSD aarch64 removido. Notas/compare em diagnostico/migration-0.11.0/release-body.md e compare.json.
-Método (igual 0.9→0.10): (1) snapshot local do trabalho da 0.10 = commit 17484dc em port-0.10.0 (31 arquivos; sem push); (2) worktree `filmcraft-0.11.0`, branch `upstream-0.11.0` = 9492203 "vendor: upstream 0.11.0" (pai = vendor 0.10 9674a88; diff = EXATAMENTE 53 arquivos, igual ao compare do GitHub); (3) branch `port-0.11.0`, merge --no-ff de port-0.10.0 → commit 8781e02, ZERO conflitos de texto. Auto-mesclados (revisar em runtime): Cargo.lock, apps/filmcraft-cli/src/main.rs, crates/codecs/src/mp4.rs, crates/engine/src/lib.rs, crates/ui-egui/src/lib.rs, packaging/linux/package.sh. `cargo metadata --locked --offline`: 54 pacotes, todos 0.11.0, sem dependência nova.
-Disco: `cargo clean -p <54 crates do workspace>` no target compartilhado liberou 17,6 GiB (artefatos 0.10 superados); agora o target `filmcraft-0.10.0/target` (deps externas reaproveitadas) é usado também pela 0.11 via CARGO_TARGET_DIR. Fixtures/package-inputs preservados. Binários 0.10 do target foram regenerados/limpos; .deb 0.10.0-3 preservado em dist-test.
-Estado 0.11 (noite): `cargo check -p filmcraft -p filmcraft-cli` e `cargo build -p filmcraft-cli` (0.11.0) PASSARAM (0 erros, 10 avisos). Revisão Haiku (só leitura) dos 6 arquivos auto-mesclados: corrigidos (a) package.sh perdeu `mv usr/share/doc` do AppImage (regressão nossa da 0.10; restaurado), (b) teste obsoleto `plan_side_covers_output_and_every_layer` em ui-egui/src/lib.rs removido (a função plan_side(&FramePlan) não existe mais no nosso caminho estrito; o teste impedia compilar testes do ui-egui, problema já presente na 0.10). Pendências NÃO corrigidas (herdadas/upstream): `--queue` do CLI usa export.queue.add sem wait (upstream #2388 só cobre file.exportMedia); prévia sem fallback de CPU em GPU não-AMD (decisão antiga); `wait_encoder_probes(3s)` em todo comando do CLI; `Services::write_file_new` default Unsupported em hosts de teste; `--gpu-rendering` não documentado.
-Armadilha de build: o ram_guard define memory.high/max do cgroup a partir da RAM LIVRE no início (available − 5% do total). Com apps do usuário ocupando ~12 de 13,8 GB, o teto caiu p/ ~1 GB e o rustc do crate engine foi estrangulado (1,17 milhão de eventos `high`, 21% CPU, 27 min). Reiniciar com ≥2,5 GB livres resolveu.
-BLOQUEIO de runtime: com RAM do PC ~87% usada, o export residente RECUSA ("export stopped by RAM pressure: resident export is at its three-slot or RAM/heap budget limit") — também o CLI 0.10.0-3 conhecido-bom falha igual ⇒ ambiental. Regressão byte-a-byte 0.11 vs 0.10 pendente de RAM livre (fixtures em filmcraft-0.10.0/target/acceptance-20261022; saídas de referência p_*.mp4, s_fx.mp4, hd/p_*.mp4).
-
-### 22/10/2026 (madrugada) — Limpeza de disco (pedido do usuário) e causa da estagnação
-Disco chegou a 434 MB livres durante a compilação dos testes de `-p filmcraft-platform --lib` (test binaries em debug); o cargo test do subagente ficou parado sem escrever log. Removidos: `filmcraft-0.9.0/target` (24 GiB; cache regenerável da 0.9; FONTE e alterações não commitadas da 0.9.0 preservadas), artefatos binários de validação da 0.8 em `diagnostico/migration-0.8.0` (~1,7 GiB: f7-artifacts*, f7-stage, *deb-package, installed-before, baseline-0.7.2, .deb 0.8.0, wavs, png; sobraram só relatórios pequenos) e `diagnostico/migration-0.11.0/upstream-extract` (38 MB; o conteúdo está no commit de vendor 9492203 e no tar.gz da raiz). Disco ~26 GiB livres depois.
-Testes 0.11 (subagente Haiku): format+codecs+export 375 passed/0 failed; engine lib 648 passed + 14 falhas TODAS por recusa de RAM (MemoryPressure/RAM pressure) em testes paralelos → com `--test-threads=1` os 41 testes filtrados passam (0 falhas); cli: 1 falha real a classificar: `phone_vfr_clip_extract_gain_title_to_h264_mp4` (workflows.rs:211, "export frame 20: diff 19.04 ≥ 6.0" — quadro certo, imagem diferente); investigação (Haiku read-only) em andamento. platform/gpu/ui-egui lib pendentes.
-
-### 22/10/2026 (noite) — 0.11: regressão de runtime PASSOU
-CLI 0.11.0 (build port-0.11.0): 8 exports estritos (fx, tx, cd H.264; fx HEVC; 1080p hd/hdfx H.264+HEVC) com vídeo (framemd5) e áudio (md5) IDÊNTICOS aos da 0.10; cmp de bytes difere só por timestamp de metadado no fim do MP4. Testes: format+codecs+export 375/0; engine 648 + 14 só RAM (41 refeitos 1 thread: 0 falhas); platform lib 115/0; gpu lib 60 passed + 5 falhas conhecidas (fx_tests: block_dissolve hash, effects_match_cpu_exactly (replicate sem oráculo), family_parity, vr_effects, wave_warp/strobe sem oráculo); cli: 1 falha provável pré-existente (matriz 601 vs 709, só luma) — nenhuma causada por nós segundo revisão Haiku; ui-egui lib em execução.
-
-## 22/10/2026 — 0.11: fase de empacotamento
-- ui-egui lib tests não rodaram até o fim (log vazio; processo encerrado na compactação) — pendente, não bloqueia o .deb.
-- Build GUI+CLI 0.11 (debug, `-j 2`, ram_guard 95%, target compartilhado `filmcraft-0.10.0/target`) iniciado → log `diagnostico/migration-0.11.0/build-gui-cli.log`. Próximo: strip → `package-inputs/0.11.0-x86_64` → `build-deb.sh` (LC_ALL=C, versão 0.11.0-1) → `dist-test/0.11.0/ubuntu-amd64`.
-
-## 22/10/2026 — 0.11: testes e .deb
-- Pipeline 5 núcleos/5 threads (taskset 0-4, -j5, --test-threads=5): engine lib 662/0 (os 14 de RAM passaram); ui-egui 193/7 → causa nossa: strings novas sem tradução (13 "GPU-only/CPU fallback" + 3 nomes Whisper Linux em es/pt-br/zh-cn/ja) e "Transcribe again" em ru/uk (não é rótulo de menu) → corrigido, commit 62bb7cf, ui-egui 200/0.
-- .deb: `dist-test/0.11.0/ubuntu-amd64/x86_64/filmcraft-0.11.0-1-linux-x86_64.deb` (54,6 MB, amd64, sha256 OK, Depends inclui libva2/libva-drm2/libvulkan1). CLI extraído do .deb: exports estritos tx/fx H.264+HEVC OK (bytes idênticos aos de antes: 905580 / 308706).
-- Pendentes: CLI test `phone_vfr…` (subagente classificando), Arch x86_64 .pkg.tar.zst, branch limpa p/ PR (local), regenerar Graphify 0.11.
-- Disco: ~9 GiB livres após testes (target compartilhado grande).
-- CLI `phone_vfr…` classificado (Haiku, replay MCP reproduziu diff 19,04): categoria A = oráculo do teste. Fonte 320x240 sem tags → ffmpeg usa BT.601; export sai tagueado BT.709 (também no caminho software: r_tx_w e r_tx_s idênticos nas tags). Com matriz normalizada: diff 0,23, 89/89 quadros OK. Export NÃO corrompido; teste não alterado (decisão de produto/upstream).
-
-## 22/10/2026 — Graphify 0.11
-- Grafo 0.11.0 em /home/silvaz/FilmCraftV/filmcraft-0.11.0/graphify-out (graph.json, graph.html, GRAPH_REPORT.md, GRAPH_USAGE.md, GRAPH_PROVENANCE.json): 31.786 nós, 82.655 arestas, 898 comunidades, 33 s, pico RAM 48,7%; consulta ResidentEncoder validada. graphify-out excluído via info/exclude compartilhado (upstream/.git).
-
-## 22/10/2026 — fx_tests corrigidos
-- Branch port-0.11.0 (worktree filmcraft-0.11.0): 3 commits — 2423cb5e (harness usa effects::apply), c3fcf3f3 (block_dissolve: multiplicação por recíproco CPU/GPU, causa era divisão f32 do WGSL), fedfd604 (VR: asin->atan2 na latitude; orçamento 1.5e-2 só para vr_chromatic_aberrations).
-- Resultado: gpu --lib 65/0, render --lib 262/0, engine --lib 662/0. Os 5 alvos passam; nenhum teste passou a falhar.
-- Achado: CPU de referência é f64 (typed==vfx exato). Emulação f32 da cadeia de coordenadas explica ~6e-4 texel; o residual observado (~9e-3 normalizado) fica como precisão transcendental do driver RADV, inferido e não medido na GPU.
-- Pendente: confirmar o residual de chromatic com readback de coordenadas na GPU antes de considerar o orçamento definitivo.
-
-## 22/10/2026 — Entregas finais 0.11 (pós fx_tests)
-- Commits port-0.11.0: 2423cb5e (harness effects::apply), c3fcf3f3 (block_dissolve recíproco GPU+CPU), fedfd604 (VR atan2 + orçamento 1.5e-2 só p/ vr_chromatic_aberrations), 88bda7f9 (Arch), 62bb7cf2 (i18n). gpu lib 65/0, render 262/0, engine 662/0, ui-egui 200/0.
-- Binários refeitos (21:03) → .deb `dist-test/0.11.0/ubuntu-amd64/x86_64/filmcraft-0.11.0-1-linux-x86_64.deb` e Arch `dist-test/0.11.0/arch-x86_64/filmcraft-0.11.0-1-x86_64.pkg.tar.zst` (50,3 MB; rascunho apagado). Regressão do .deb final: tx/fx/cd/mosaic H.264 estrito com MD5 de vídeo IDÊNTICO às referências.
-- Não validado: instalação real via pacman/dpkg; `.INSTALL` não executado; `python3` do wrapper no Arch.
-- Branch PR local `pr/amd-gpu-resident-export-0.11.0` (worktree `filmcraft-pr`) em preparo por subagente; descrição em `filmcraft-pr-PR-DESCRIPTION.md`. Sem push.
-- Disco: ~6 GiB livres (96%).
-
-## 22/10/2026 — Fechamento estrito do PLAN (pedido: "tudo que o plano pede, estritamente")
-- Lacunas mapeadas: gates upstream (fmt/clippy -D warnings/test --workspace/xtask layers|assets|wasm|ci); matriz física Fase 6 + benchmark --release N≥3; testes de precedência NVENC>VA-API>software e AV1 VLD-only; commits verdes no branch PR; relatório final em inglês (sem envio).
-- Disco: removido target/debug/incremental (20 GiB, regenerável) → 26 GiB livres; builds novos com CARGO_INCREMENTAL=0.
-- Despachados 3 Haiku: gates (único com cargo), auditoria P0 (só leitura), scripts Fase 6 em diagnostico/phase6 (sem cargo).
-- Pendente decisão: string 'Modified local build' (dialogs.rs:463) no branch PR; e-mail do autor dos commits PR.
-- Loop corrigido (22/10 21:2x): meu "aguardar build" usava `pgrep -f "cargo build --manifest-path ..."`, que casava com a própria linha do bash → rodou 1 h. Morto (PID 325820). Regra: esperar por PID (`wait`/`kill -0 $pid`) ou padrão com classe `[c]argo`; nunca pgrep -f com o texto literal do próprio comando.
-- Gates: clippy re-roda 3× = progresso por crate (render → gpu → platform), não loop.
-- Regra de hardware (22/10, pedido do usuário): compilar usando o máximo que compensa. Wrapper único `diagnostico/cargo-fast.sh <args>`: ram_guard 95%, CARGO_INCREMENTAL=0, target compartilhado, build -j12 (todas as threads; o lock do cargo já serializa builds entre agentes), testes 8 threads (12 causa MemoryPressure com 13,8 GB), nice 5. Sem taskset. Ganho extra possível: linker lld/mold (não instalados; exige sudo → perguntar).
-
-## 22/10/2026 — Gates upstream 0.11
-- Branch port-0.11.0 (worktree filmcraft-0.11.0): 4 commits "fix(clippy): ..." (render, export+gpu, ui-egui, platform+engine). Sem push.
-- Gate 1 fmt --check: verde no estado final. Gate 2 clippy --workspace --all-targets -D warnings: verde (guard completed, exit 0) após ~8 rodadas por crate; 23 erros platform, 13 gpu, 2 export, 5 ui-egui, 1 engine, 2 testes gpu corrigidos (ours). Regressão nossa corrigida em examples/bench/playback.rs (GpuPlan sem prepared).
-- Gate 3 cargo test --workspace: NÃO concluído. Falha ambiental: disco cheio (ENOSPC, ld bus error em filmcraft-ui-egui graphics_notice_ui); disco caiu para ~309 MiB < 6 GiB, parei cargo. Gates 4-6 e ci não rodados.
-- Pendente: liberar disco (target compartilhado filmcraft-0.10.0/target tem 49 GiB; decisão do usuário), depois rerun gate 3 com cargo-fast.sh e checar falhas conhecidas (workflows.rs phone_vfr, upstream check via worktree filmcraft-gatebase, não criado ainda).
-- `cargo xtask ci` = fmt --check + clippy/test --release + layers + assets + wasm: repete 1-6 (perfil release nas duas primeiras); não rodado.
-
-## 22/10/2026 — Organização de pastas (pedido do usuário)
-- Feito: worktree `filmcraft-0.9.0` removido (conteúdo ⊂ commit `wip/amd-gpu-0.9.0-freeze`, verificado: diff só com deleções); `filmcraft-pkg/` e `debian-binary` (staging .deb 0.9 obsoleto, rastreados no repo raiz) removidos com git rm; `filmcraft-0.11.0.tar.gz` → `diagnostico/migration-0.11.0/`; PR description → `diagnostico/final-report/PR-DESCRIPTION.md`; `target/bench` → `diagnostico/bench/`. Relatório final rascunho: `diagnostico/final-report/REPORT-0.11.0.md`.
-- PENDENTE (após os 5 agentes terminarem; mover agora quebraria builds): `filmcraft-pr` + `wt-*` → `worktrees/` via `git worktree move`; target compartilhado `filmcraft-0.10.0/target` → `/home/silvaz/FilmCraftV/target` (atualizar cargo-fast.sh); fixtures `acceptance-20261022`/`fixtures`/`demo-stress` → `diagnostico/fixtures/` (corrigir caminhos absolutos dentro dos .fcproj); `package-inputs` → `dist-test/0.11.0/inputs/`; depois `git worktree remove filmcraft-0.10.0` (limpo, branch port-0.10.0); `voice-worker` + `worker-vulkan` → `tools/`. `upstream/` FICA: contém o `.git` comum de todos os worktrees.
-
-## 23/10/2026 — organização e paralelismo (Claude)
-- Pedido do usuário: enquanto a suíte `test --workspace` roda (PID em `diagnostico/retomada-20261023/test-ws.pid`, log `test-workspace-integrated.log`), tocar o que não usa cargo em paralelo (subagentes Haiku só para doc/análise; apenas UM cargo por vez).
-- Worktrees `wt-*` e `filmcraft-pr` movidos com `git worktree move` para `worktrees/` (alterações não commitadas preservadas; patches validados do Codex em `diagnostico/retomada-20261023/wt-*-validated.patch`).
-- Interseção 0.11→0.12 com nossos arquivos: só `Cargo.lock` (7 arquivos oficiais). Preservar o lock oficial 0.12 + mudança Tokio/signal ao mesclar.
-- Diff de `crates/export/src/lib.rs`/`settings.rs` revisado: só testes novos e docs, sem mutação de produção.
-
-## 23/10/2026 (tarde) — fase 0.12 (Claude)
-- Pedidos do usuário nesta fase: usar Silvaz.ip@icloud.com nos commits; fazer TUDO que o plano manda e testar tudo (incl. test --release completo); no fim, criar 3 scripts manuais (compilar, .deb, Arch) em `scripts/`; usar subagentes Haiku em paralelo para o que não usa cargo; usar Graphify antes de ler arquivos; usar a skill using-superpowers e systematic-debugging; vigiar lentidão de shell.
-- Decisões: migrar para 0.12 ANTES dos gates pesados (gates rodam uma vez só); PR refeita sobre v0.12.0 (13 commits, sem trailer de IA); `voice-worker`/`worker-vulkan` agora em `tools/`.
-- Estado e armadilhas detalhados no topo do RETOMADA.md.
+## 16/11/2026 — 0.20.1 GPU export fechado
+- Branch `release/0.20.1-gpu-export` (worktree release-0.18.0), sem push. Pacotes: dist/0.20.1/ubuntu-amd64/filmcraft_0.20.1-1_amd64.deb e dist/0.20.1/arch-x86_64/filmcraft-0.20.1-1-x86_64.pkg.tar.zst.
+- Fase 5/6/7 feitas; H.265 AMD via resident; prévias Enter na GPU; áudio ok com bufferSize 2048 e backend gpu.
+- Pendentes: app reverte prefs ao fechar; prévia ao vivo pesada pisca; áudio de fonte web no export resident.
+- 17/11/2026: transcrição na GPU AMD: whisper-cli (Vulkan) + ggml-large-v3-turbo, greedy (-bs 1). Vídeo pt de 1min53s: 35,6 s pelo app, 261 palavras. Commit 9c58ff01 (sem push). large-v3 apagado a pedido. Teto subiu para 90% (limite80.sh). Modelo NÃO vai no pacote: fica em ~/.local/share/filmcraft/models/whisper-large-v3-turbo/.
